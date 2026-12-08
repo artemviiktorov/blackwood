@@ -17,14 +17,23 @@ function App() {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
-    const name = String(fields.get('name')).trim()
-    const phone = String(fields.get('phone')).replace(/\D/g, '')
-    if (name.length < 2) {
-      setStatus('Введите имя из двух или более символов.')
+    const name = String(fields.get('name')).trim().normalize('NFC')
+    const phone = String(fields.get('phone')).trim()
+    const nameField = event.currentTarget.elements.namedItem('name') as HTMLInputElement
+    const phoneField = event.currentTarget.elements.namedItem('phone') as HTMLInputElement
+    if (!/^(?:\p{L}\p{M}*)+(?:[\s'’\p{Pd}](?:\p{L}\p{M}*)+)*$/u.test(name)) {
+      setStatus('Введите имя буквами. Можно использовать пробелы, дефисы и апострофы между частями имени.')
+      nameField.setAttribute('aria-invalid', 'true')
+      nameField.focus()
       return
     }
-    if (!/^[78]\d{10}$/.test(phone) && !/^\d{10}$/.test(phone)) {
+    const compactPhone = phone.replace(/\s/g, '')
+    const digits = compactPhone.replace(/[+()-]/g, '')
+    const validFormat = /^\+?\d*(?:\(\d{3}\))?\d+(?:-\d+)*$/.test(compactPhone)
+    if (!validFormat || !/^(?:[78])?\d{10}$/.test(digits) || (compactPhone.startsWith('+') && !/^7\d{10}$/.test(digits))) {
       setStatus('Проверьте номер телефона. Пример: +7 900 000-00-00.')
+      phoneField.setAttribute('aria-invalid', 'true')
+      phoneField.focus()
       return
     }
     setStatus('Данные прошли проверку. Это демонстрация: заявка не отправлена, реальная запись не создана.')
@@ -60,12 +69,15 @@ function App() {
       <section id="gallery" className="section band"><div className="shell"><p className="eyebrow"><span /> ГАЛЕРЕЯ · ДЕМО</p><h2>Форма и фактура</h2><div className="gallery">{photos.map((photo, i) => <figure key={photo}><img src={asset(photo)} alt={['Интерьер барбершопа','Работа мастера над стрижкой','Портрет со стрижкой и оформленной бородой'][i]} loading="lazy"/><figcaption>{['Интерьер','В кресле','Стрижка и борода'][i]}</figcaption></figure>)}</div></div></section>
       <section className="section shell"><p className="eyebrow"><span /> ОТЗЫВЫ · ДЕМО</p><h2>После стрижки</h2><div className="cards reviews">{reviews.map(([name, quote]) => <figure key={name}><span className="quote" aria-hidden="true">“</span><blockquote>{quote}</blockquote><figcaption>{name}</figcaption></figure>)}</div></section>
       <section id="booking" className="section band"><div className="shell split"><div><p className="eyebrow"><span /> ОНЛАЙН-ЗАПИСЬ</p><h2>Ваше время</h2><p className="intro" id="demo-note">Демонстрационная форма. Реальная запись не производится. Можно использовать вымышленные имя и телефон.</p></div>
-        <form aria-describedby="demo-note" onSubmit={submit} onChange={() => setStatus('')}>
-          <div className="fields"><label>Имя<input name="name" autoComplete="given-name" required minLength={2} maxLength={70} placeholder="Александр" /></label>
-          <label>Телефон<input type="tel" name="phone" autoComplete="tel" required maxLength={25} pattern="[+0-9 \(\)\-]{10,25}" title="Номер из 10 или 11 цифр, можно использовать пробелы, скобки и дефисы" placeholder="+7 900 000-00-00" /></label>
+        <form aria-describedby="demo-note" onSubmit={submit} onChange={event => {
+          event.currentTarget.querySelector('[aria-invalid]')?.removeAttribute('aria-invalid')
+          setStatus('')
+        }}>
+          <div className="fields"><label>Имя<input name="name" autoComplete="given-name" autoCapitalize="words" enterKeyHint="next" aria-describedby="booking-status" required maxLength={70} placeholder="Александр" /></label>
+          <label>Телефон<input type="tel" name="phone" inputMode="tel" autoComplete="tel" enterKeyHint="next" aria-describedby="booking-status" required maxLength={25} placeholder="+7 900 000-00-00" /></label>
           <label>Услуга<select name="service" required value={service} onChange={event => setService(event.target.value)}><option value="">Выберите услугу</option>{services.map(([name]) => <option key={name}>{name}</option>)}</select></label>
           <label>Мастер<select name="master" value={master} onChange={event => setMaster(event.target.value)}><option value="">Любой мастер</option>{team.map(([name]) => <option key={name}>{name}</option>)}</select></label></div>
-          <button className="button" type="submit">Проверить заявку <span>↗</span></button><p className="status" role="status">{status}</p>
+          <button className="button" type="submit">Проверить заявку <span>↗</span></button><p className="status" id="booking-status" role="status">{status}</p>
         </form></div></section>
     </main>
     <footer id="contacts"><div className="shell section split"><div><p className="eyebrow"><span /> КОНТАКТЫ · ДЕМО</p><h2>BLACKWOOD</h2></div><div className="contact"><p>Владивосток, ул. Примерная, 12</p><p>Ежедневно с 10:00 до 21:00</p><p>+7 (000) 000-00-00</p></div></div><div className="shell foot"><span>BLACKWOOD · Демонстрационный сайт</span><a href="#home">Наверх ↑</a></div></footer>
